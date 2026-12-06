@@ -7,6 +7,7 @@ from PySide6.QtWidgets import QPushButton
 from PySide6.QtSvg import QSvgRenderer
 
 from util import colors
+from util.icons import load_svg, convert_svg_color, create_icon
 
 
 class SidebarButton(QPushButton):
@@ -25,45 +26,17 @@ class SidebarButton(QPushButton):
         self.setFixedHeight(44)
         self.setIconSize(QSize(20, 20))
 
-        self.svg_data = self.load_svg()
+        self.svg_data = load_svg(self.icon_path)
 
-        self.normal_icon = self.create_icon(
-            self.convert_svg_color(self.svg_data, colors.TEXT_SECONDARY)
+        self.normal_icon = create_icon(
+            convert_svg_color(self.svg_data, colors.TEXT_SECONDARY)
         )
 
-        self.active_icon = self.create_icon(
-            self.convert_svg_color(self.svg_data, colors.PRIMARY)
+        self.active_icon = create_icon(
+            convert_svg_color(self.svg_data, colors.PRIMARY)
         )
 
         self.set_active(False)
-
-    def load_svg(self):
-        return self.icon_path.read_text(encoding="utf-8")
-
-    def convert_svg_color(self, svg_data: str, color: str):
-        """
-        SVG의 색상을 변경합니다
-        """
-        return svg_data.replace("currentColor", color)
-
-    def create_icon(self, svg_data: str):
-        """
-        SVG 데이터를 QIcon으로 변환합니다
-        """
-        svg_bytes = QByteArray(svg_data.encode("utf-8"))
-        renderer = QSvgRenderer(svg_bytes)
-
-        if not renderer.isValid():
-            raise ValueError(f"유효하지 않은 SVG: {self.icon_path}")
-
-        pixmap = QPixmap(20, 20)
-        pixmap.fill(Qt.GlobalColor.transparent)
-
-        painter = QPainter(pixmap)
-        renderer.render(painter)
-        painter.end()
-
-        return QIcon(pixmap)
 
     def set_active(self, is_active: bool):
         if is_active:
