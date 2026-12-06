@@ -1,18 +1,13 @@
+from PySide6.QtWidgets import QSplashScreen
+from PySide6.QtGui import QPixmap, QColor
 from PySide6.QtCore import Qt
-from PySide6.QtWidgets import (
-    QWidget,
-    QLabel,
-    QVBoxLayout,
-)
 
 
-class SplashWidget(QWidget):
+class SplashScreen(QSplashScreen):
     def __init__(self):
-        super().__init__()
+        pixmap = QPixmap(600, 400)
+        pixmap.fill(QColor("#FFFFFF"))
 
-        layout = QVBoxLayout(self)
+        super().__init__(pixmap)
 
-        label = QLabel("LessonForge")
-        label.setAlignment(Qt.AlignCenter)
-
-        layout.addWidget(label)
+        self.setWindowFlag(Qt.WindowType.WindowStaysOnTopHint)

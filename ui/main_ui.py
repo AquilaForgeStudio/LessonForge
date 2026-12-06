@@ -1,7 +1,13 @@
 
-from PySide6.QtWidgets import QWidget, QHBoxLayout, QFrame
+from PySide6.QtWidgets import QWidget, QHBoxLayout, QFrame, QStackedWidget
 
 from ui.components.sidebar import Sidebar
+
+from ui.pages.materials_page import MaterialsPage
+from ui.pages.viewer_page import ViewerPage
+from ui.pages.writing_page import WritingPage
+from ui.pages.settings_page import SettingsPage
+
 from util import colors
 
 
@@ -28,7 +34,20 @@ class MainUI(QWidget):
         self.main_layout.addWidget(self.divider)
 
         # Content Area
-        self.content = QWidget()
+        self.content = QStackedWidget()
+
+        self.materials_page = MaterialsPage()
+        self.viewer_page = ViewerPage()
+        self.writing_page = WritingPage()
+        self.settings_page = SettingsPage()
+
+        self.content.addWidget(self.materials_page)
+        self.content.addWidget(self.viewer_page)
+        self.content.addWidget(self.writing_page)
+        self.content.addWidget(self.settings_page)
+
+        self.sidebar.page_changed.connect(self.content.setCurrentIndex)
+
         self.content.setStyleSheet(f"""
             background-color: {colors.SURFACE};
         """)

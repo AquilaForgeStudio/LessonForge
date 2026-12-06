@@ -7,7 +7,9 @@ from PySide6.QtWidgets import (
     QPushButton,
     QFrame
 )
-from PySide6.QtCore import Qt
+from PySide6.QtCore import Qt, Signal
+
+from PySide6.QtSvgWidgets import QSvgWidget
 
 from ui.components.sidebar_button import SidebarButton
 from ui.components.sidebar_section import SidebarSection
@@ -16,6 +18,8 @@ from util import colors
 
 
 class Sidebar(QWidget):
+    page_changed = Signal(int)
+    
     def __init__(self, parent=None):
         super().__init__(parent)
 
@@ -52,17 +56,16 @@ class Sidebar(QWidget):
     # -------------------------
 
     def create_header(self):
-        self.header = QLabel("LessonForge")
-        self.header.setFixedHeight(64)
-        self.header.setAlignment(Qt.AlignmentFlag.AlignCenter)
+        self.header = QSvgWidget(
+            str(internal_path("branding/logo-master.svg"))
+        )
 
-        self.header.setStyleSheet(f"""
-            color: {colors.SECONDARY};
-            font-size: 18px;
-            font-weight: 700;
-        """)
+        self.header.setFixedSize(64, 64)
 
-        self.main_layout.addWidget(self.header)
+        self.main_layout.addWidget(
+            self.header,
+            alignment=Qt.AlignmentFlag.AlignCenter
+        )
 
     # -------------------------
     # Menu Area
@@ -94,28 +97,20 @@ class Sidebar(QWidget):
         # 학습 기능
         self.add_section("학습 기능")
 
-        materials = self.add_button(
-            "학습 자료",
-            "folder-open"
-        )
-
-        self.add_button(
-            "통합 뷰어",
-            "book-open"
-        )
-
-        self.add_button(
-            "글쓰기",
-            "pen-line"
-        )
+        materials = self.add_button("학습 자료", "folder-open")
+        viewer = self.add_button("통합 뷰어", "book-open")
+        writing = self.add_button("글쓰기", "pen-line")
 
         # 관리
         self.add_section("관리")
 
-        self.add_button(
-            "설정",
-            "settings"
-        )
+        settings = self.add_button("설정", "settings")
+
+        # 페이지 전환 연결
+        materials.clicked.connect(lambda: self.page_changed.emit(0))
+        viewer.clicked.connect(lambda: self.page_changed.emit(1))
+        writing.clicked.connect(lambda: self.page_changed.emit(2))
+        settings.clicked.connect(lambda: self.page_changed.emit(3))
 
         # 기본 선택 버튼
         self.select_button(materials)
@@ -141,7 +136,6 @@ class Sidebar(QWidget):
         self.buttons.append(button)
         self.menu_layout.addWidget(button)
 
-        # 버튼 클릭 시 선택 상태 변경
         button.clicked.connect(
             lambda checked=False, b=button: self.select_button(b)
         )

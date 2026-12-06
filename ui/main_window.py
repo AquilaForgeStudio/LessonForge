@@ -1,9 +1,5 @@
-from PySide6.QtWidgets import (
-    QMainWindow,
-    QStackedWidget,
-)
+from PySide6.QtWidgets import QMainWindow
 
-from ui.splash import SplashWidget
 from ui.main_ui import MainUI
 
 
@@ -13,17 +9,8 @@ class MainWindow(QMainWindow):
 
         self.setWindowTitle("LessonForge")
 
-        self.stack = QStackedWidget()
-
-        self.splash = SplashWidget()
         self.main_ui = MainUI()
-
-        self.stack.addWidget(self.splash)
-        self.stack.addWidget(self.main_ui)
-
-        self.setCentralWidget(self.stack)
-
-        self.stack.setCurrentWidget(self.splash)
+        self.setCentralWidget(self.main_ui)
 
         self.setup_menu()
 
@@ -33,6 +20,3 @@ class MainWindow(QMainWindow):
         file_menu = menu_bar.addMenu("File")
         edit_menu = menu_bar.addMenu("Edit")
         help_menu = menu_bar.addMenu("Help")
-
-    def show_main_ui(self):
-        self.stack.setCurrentWidget(self.main_ui)
