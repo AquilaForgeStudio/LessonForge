@@ -6,8 +6,10 @@ if getattr(sys, "frozen", False):
     INTERNAL_DIR = Path(sys._MEIPASS)
 else :
     INTERNAL_DIR = Path(__file__).resolve().parents[1]
-
-APPDATA_DIR = Path(os.getenv("APPDATA")) / "LessonForge"
+if getattr(sys, "frozen", False):
+    APPDATA_DIR = Path(os.getenv("APPDATA")) / "LessonForge"
+else :
+    APPDATA_DIR = Path(__file__).resolve().parents[1]
 
 def internal_path(path: str) :
     """

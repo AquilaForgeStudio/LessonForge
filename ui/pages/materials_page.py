@@ -11,20 +11,27 @@ from PySide6.QtWidgets import (
     QPushButton
 )
 
-from PySide6.QtCore import Qt
+from PySide6.QtCore import Qt, QPropertyAnimation, QEasingCurve
 
 from util import colors
 from util.icons import get_icon
+from content.material_loader import *
 
 
 class MaterialsPage(QWidget):
     def __init__(self):
         super().__init__()
 
+        self.unit_containers = {}
+        self.lesson_containers = {}
+
         self.setup_ui()
 
+    # =================================
+    # UI 구성
+    # =================================
+
     def setup_ui(self):
-        # 메인 레이아웃
         self.main_layout = QVBoxLayout(self)
         self.main_layout.setAlignment(Qt.AlignmentFlag.AlignTop)
         self.main_layout.setContentsMargins(24, 24, 24, 24)
@@ -40,18 +47,19 @@ class MaterialsPage(QWidget):
         self.selector_layout = QHBoxLayout()
 
         self.subject_combo = QComboBox()
-        self.subject_combo.addItems(
-            ["과목 선택", "국어", "수학", "영어", "과학"]
-        )
+        self.subject_combo.addItem("과목 선택")
+        self.subject_combo.addItems(get_subjects())
 
         self.grade_combo = QComboBox()
-        self.grade_combo.addItems(
-            ["학년·학기 선택", "3학년 통합", "3학년 1학기", "3학년 2학기"]
-        )
+        self.grade_combo.addItem("학년·학기 선택")
         self.grade_combo.setEnabled(False)
 
         self.subject_combo.currentIndexChanged.connect(
-            lambda index: self.grade_combo.setEnabled(index != 0)
+            self.on_subject_changed
+        )
+
+        self.grade_combo.currentIndexChanged.connect(
+            self.on_grade_changed
         )
 
         self.selector_layout.addWidget(self.subject_combo)
@@ -103,10 +111,12 @@ class MaterialsPage(QWidget):
         # 스크롤 영역
         self.scroll_area = QScrollArea()
         self.scroll_area.setWidgetResizable(True)
-        self.scroll_area.setFrameShape(QScrollArea.Shape.NoFrame)
+        self.scroll_area.setFrameShape(
+            QScrollArea.Shape.NoFrame
+        )
 
-        # 스크롤 영역 내부 위젯
         self.scroll_content = QWidget()
+
         self.unit_layout = QVBoxLayout(self.scroll_content)
         self.unit_layout.setAlignment(Qt.AlignmentFlag.AlignTop)
         self.unit_layout.setSpacing(6)
@@ -119,76 +129,275 @@ class MaterialsPage(QWidget):
         self.unit_title.setStyleSheet(
             "font-size: 18px; font-weight: bold;"
         )
+
         self.unit_layout.addWidget(self.unit_title)
 
-        # 단원 버튼
-        self.unit_button = QToolButton()
-        self.unit_button.setText("1단원. 덧셈과 뺄셈")
-        self.unit_button.setCheckable(True)
-        self.unit_button.setToolButtonStyle(
-            Qt.ToolButtonStyle.ToolButtonTextBesideIcon
+    # =================================
+    # 과목 및 학기 선택
+    # =================================
+
+    def on_subject_changed(self, index):
+        self.clear_units()
+
+        self.grade_combo.blockSignals(True)
+
+        self.grade_combo.clear()
+        self.grade_combo.addItem("학년·학기 선택")
+
+        if index == 0:
+            self.grade_combo.setEnabled(False)
+            self.grade_combo.blockSignals(False)
+            return
+
+        subject = self.subject_combo.currentText()
+        grades = get_grades(subject)
+
+        self.grade_combo.addItems(grades)
+        self.grade_combo.setEnabled(bool(grades))
+
+        self.grade_combo.blockSignals(False)
+
+    def on_grade_changed(self, index):
+        if index <= 0:
+            self.clear_units()
+            return
+
+        subject = self.subject_combo.currentText()
+        grade = self.grade_combo.currentText()
+
+        units = get_units(subject, grade)
+
+        self.load_units(units)
+
+    # =================================
+    # 단원 목록 초기화
+    # =================================
+
+    def clear_units(self):
+        while self.unit_layout.count() > 1:
+            item = self.unit_layout.takeAt(1)
+
+            widget = item.widget()
+
+            if widget:
+                widget.deleteLater()
+
+        self.unit_containers.clear()
+        self.lesson_containers.clear()
+
+    # =================================
+    # 단원 버튼 생성
+    # =================================
+
+    def load_units(self, units):
+        self.clear_units()
+
+        for unit in units:
+            # 단원 버튼
+            button = QToolButton()
+            button.setText(unit)
+            button.setCheckable(True)
+            button.setToolButtonStyle(
+                Qt.ToolButtonStyle.ToolButtonTextBesideIcon
+            )
+            button.setArrowType(Qt.ArrowType.RightArrow)
+
+            button.setSizePolicy(
+                QSizePolicy.Policy.Expanding,
+                QSizePolicy.Policy.Fixed
+            )
+
+            # 차시 컨테이너
+            lesson_container = QWidget()
+            lesson_layout = QVBoxLayout(lesson_container)
+
+            lesson_layout.setContentsMargins(20, 4, 0, 8)
+            lesson_layout.setSpacing(4)
+
+            lesson_container.hide()
+
+            # 단원별 컨테이너 저장
+            self.unit_containers[unit] = lesson_container
+
+            # 차시 버튼 생성
+            self.load_lessons(unit, lesson_layout)
+
+            # 클릭 이벤트
+            button.clicked.connect(
+                lambda checked=False, u=unit:
+                self.toggle_unit(u)
+            )
+
+            self.unit_layout.addWidget(button)
+            self.unit_layout.addWidget(lesson_container)
+
+    # =================================
+    # 단원 펼치기 / 접기
+    # =================================
+
+    def toggle_unit(self, unit):
+        container = self.unit_containers.get(unit)
+
+        if container is None:
+            return
+
+        is_visible = container.isVisible()
+
+        self.animation_container(container, not is_visible)
+
+        for button in self.scroll_content.findChildren(QToolButton):
+            if button.text() == unit:
+                button.setArrowType(
+                    Qt.ArrowType.DownArrow
+                    if not is_visible
+                    else Qt.ArrowType.RightArrow
+                )
+                break
+
+    # =================================
+    # 차시 버튼 생성
+    # =================================
+
+    def load_lessons(self, unit, lesson_layout):
+        subject = self.subject_combo.currentText()
+        grade = self.grade_combo.currentText()
+
+        lessons = get_lessons(subject, grade, unit)
+
+        for lesson in lessons:
+            button = QToolButton()
+            button.setText(lesson)
+            button.setCheckable(True)
+
+            button.setToolButtonStyle(
+                Qt.ToolButtonStyle.ToolButtonTextBesideIcon
+            )
+            button.setArrowType(Qt.ArrowType.RightArrow)
+
+            button.setSizePolicy(
+                QSizePolicy.Policy.Expanding,
+                QSizePolicy.Policy.Fixed
+            )
+
+            # 자료 컨테이너
+            material_container = QWidget()
+            material_layout = QVBoxLayout(material_container)
+
+            material_layout.setContentsMargins(20, 4, 0, 8)
+            material_layout.setSpacing(4)
+
+            material_container.hide()
+
+            # 차시별 자료 컨테이너 저장
+            self.lesson_containers[lesson] = material_container
+
+            # 자료 파일 생성
+            self.load_materials(
+                unit,
+                lesson,
+                material_layout
+            )
+
+            # 클릭 이벤트
+            button.clicked.connect(
+                lambda checked=False, l=lesson:
+                self.toggle_lesson(l)
+            )
+
+            lesson_layout.addWidget(button)
+            lesson_layout.addWidget(material_container)
+
+    # =================================
+    # 차시 펼치기 / 접기
+    # =================================
+
+    def toggle_lesson(self, lesson):
+        container = self.lesson_containers.get(lesson)
+
+        if container is None:
+            return
+
+        is_visible = container.isVisible()
+
+        self.animation_container(container, not is_visible)
+
+        # 차시 버튼 화살표 변경
+        for button in container.parentWidget().findChildren(
+            QToolButton,
+            options=Qt.FindChildOption.FindDirectChildrenOnly
+        ):
+            if button.text() == lesson:
+                button.setArrowType(
+                    Qt.ArrowType.DownArrow
+                    if not is_visible
+                    else Qt.ArrowType.RightArrow
+                )
+                break
+
+    # =================================
+    # 자료 파일 목록 생성
+    # =================================
+
+    def load_materials(self, unit, lesson, material_layout):
+        subject = self.subject_combo.currentText()
+        grade = self.grade_combo.currentText()
+
+        materials = get_materials(
+            subject,
+            grade,
+            unit,
+            lesson
         )
-        self.unit_button.setArrowType(Qt.ArrowType.RightArrow)
-        self.unit_button.setSizePolicy(
-            QSizePolicy.Policy.Expanding,
-            QSizePolicy.Policy.Fixed
-        )
 
-        self.unit_layout.addWidget(self.unit_button)
+        for filename in materials:
+            extension = filename.rsplit(".", 1)[-1].lower()
 
-        # 차시 목록
-        self.lesson_container = QWidget()
-        self.lesson_layout = QVBoxLayout(self.lesson_container)
-        self.lesson_layout.setContentsMargins(24, 4, 4, 4)
-        self.lesson_layout.setSpacing(4)
+            if filename == "content.json" :
+                icon_name = "book-open.svg"
+                icon_color = "#7C3AED"
 
-        # 차시 버튼
-        self.lesson_button = QToolButton()
-        self.lesson_button.setText("1차시. 세 자리 수의 덧셈")
-        self.lesson_button.setCheckable(True)
-        self.lesson_button.setToolButtonStyle(
-            Qt.ToolButtonStyle.ToolButtonTextBesideIcon
-        )
-        self.lesson_button.setArrowType(Qt.ArrowType.RightArrow)
-        self.lesson_button.setSizePolicy(
-            QSizePolicy.Policy.Expanding,
-            QSizePolicy.Policy.Fixed
-        )
+            elif extension in ("png", "jpg", "jpeg"):
+                icon_name = "image.svg"
+                icon_color = "#16A34A"
 
-        self.lesson_layout.addWidget(self.lesson_button)
+            elif extension == "pdf":
+                icon_name = "file-text.svg"
+                icon_color = "#DC2626"
 
-        # 자료 목록 컨테이너
-        self.material_container = QWidget()
-        self.material_layout = QVBoxLayout(self.material_container)
-        self.material_layout.setContentsMargins(24, 4, 4, 4)
-        self.material_layout.setSpacing(4)
+            elif extension in ("ppt", "pptx"):
+                icon_name = "presentation.svg"
+                icon_color = "#EA580C"
 
-        # 임시 자료
-        self.add_material(
-            "book-open.svg", "LessonForge 교재", colors.PRIMARY
-        )
-        self.add_material(
-            "file.svg", "수업자료.pptx", colors.TEXT_SECONDARY
-        )
-        self.add_material(
-            "file-video-camera.svg", "설명영상.mp4", "#2563EB"
-        )
-        self.add_material(
-            "file.svg", "활동지.pdf", "#DC2626"
-        )
+            elif extension in ("mp4", "avi", "mov"):
+                icon_name = "file-video-camera.svg"
+                icon_color = "#2563EB"
 
-        self.material_container.setVisible(False)
-        self.lesson_layout.addWidget(self.material_container)
+            elif extension == "json":
+                icon_name = "file-json"
+                icon_color = "#64748B"
 
-        self.lesson_container.setVisible(False)
-        self.unit_layout.addWidget(self.lesson_container)
+            else:
+                icon_name = "file.svg"
+                icon_color = "#666666"
 
-        # 버튼 연결
-        self.unit_button.toggled.connect(self.toggle_unit)
-        self.lesson_button.toggled.connect(self.toggle_lesson)
+            self.add_material(
+                material_layout,
+                icon_name,
+                filename,
+                icon_color
+            )
 
+    # =================================
     # 자료 항목 생성
-    def add_material(self, icon_name, filename, icon_color):
+    # =================================
+
+    def add_material(
+        self,
+        material_layout,
+        icon_name,
+        filename,
+        icon_color
+    ):
         row = QHBoxLayout()
         row.setContentsMargins(8, 4, 8, 4)
         row.setSpacing(10)
@@ -204,7 +413,9 @@ class MaterialsPage(QWidget):
 
         # 열기 버튼
         open_button = QPushButton("열기")
-        open_button.setCursor(Qt.CursorShape.PointingHandCursor)
+        open_button.setCursor(
+            Qt.CursorShape.PointingHandCursor
+        )
 
         # 배치
         row.addWidget(icon_label)
@@ -212,26 +423,47 @@ class MaterialsPage(QWidget):
         row.addStretch()
         row.addWidget(open_button)
 
-        # 자료 컨테이너
         container = QWidget()
         container.setLayout(row)
 
-        self.material_layout.addWidget(container)
+        material_layout.addWidget(container)
 
-    # 단원 펼치기 / 접기
-    def toggle_unit(self, expanded):
-        self.lesson_container.setVisible(expanded)
-
-        self.unit_button.setArrowType(
-            Qt.ArrowType.DownArrow if expanded
-            else Qt.ArrowType.RightArrow
+    def animation_container(self, container, expand):
+        animation = QPropertyAnimation(
+            container,
+            b"maximumHeight"
         )
 
-    # 차시 펼치기 / 접기
-    def toggle_lesson(self, expanded):
-        self.material_container.setVisible(expanded)
-
-        self.lesson_button.setArrowType(
-            Qt.ArrowType.DownArrow if expanded
-            else Qt.ArrowType.RightArrow
+        animation.setDuration(250)
+        animation.setEasingCurve(
+            QEasingCurve.Type.OutCubic
         )
+
+        if expand:
+            container.setVisible(True)
+            container.setMaximumHeight(0)
+
+            animation.setStartValue(0)
+            animation.setEndValue(
+                container.sizeHint().height()
+            )
+
+            def finish_expand():
+                container.setMaximumHeight(16777215)
+                container.updateGeometry()
+
+            animation.finished.connect(finish_expand)
+
+        else:
+            animation.setStartValue(container.height())
+            animation.setEndValue(0)
+
+            def finish_collapse():
+                container.hide()
+                container.setMaximumHeight(16777215)
+                container.updateGeometry()
+
+            animation.finished.connect(finish_collapse)
+
+        container.animation = animation
+        animation.start()
