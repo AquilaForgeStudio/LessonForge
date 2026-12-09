@@ -13,9 +13,11 @@ from PySide6.QtWidgets import (
 
 from PySide6.QtCore import Qt, QPropertyAnimation, QEasingCurve
 
-from util import colors
+import json
+
 from util.icons import get_icon
 from content.material_loader import *
+from content.file_loader import load_file
 
 
 class MaterialsPage(QWidget):
@@ -121,9 +123,6 @@ class MaterialsPage(QWidget):
         self.unit_layout.setAlignment(Qt.AlignmentFlag.AlignTop)
         self.unit_layout.setSpacing(6)
 
-        self.scroll_area.setWidget(self.scroll_content)
-        self.main_layout.addWidget(self.scroll_area)
-
         # 단원 제목
         self.unit_title = QLabel("단원 및 차시")
         self.unit_title.setStyleSheet(
@@ -131,6 +130,23 @@ class MaterialsPage(QWidget):
         )
 
         self.unit_layout.addWidget(self.unit_title)
+
+        # 안내 문구
+        self.empty_label = QLabel("과목과 학기를 선택해주세요.")
+        self.empty_label.setAlignment(
+            Qt.AlignmentFlag.AlignCenter
+        )
+
+        self.empty_label.setStyleSheet("""
+            color: #999999;
+            padding: 30px;
+            font-size: 14px;
+        """)
+
+        self.unit_layout.addWidget(self.empty_label)
+
+        self.scroll_area.setWidget(self.scroll_content)
+        self.main_layout.addWidget(self.scroll_area)
 
     # =================================
     # 과목 및 학기 선택
@@ -174,8 +190,10 @@ class MaterialsPage(QWidget):
     # =================================
 
     def clear_units(self):
-        while self.unit_layout.count() > 1:
-            item = self.unit_layout.takeAt(1)
+        # 제목과 안내 문구는 유지하고
+        # 그 아래에 있는 단원 위젯만 삭제
+        while self.unit_layout.count() > 2:
+            item = self.unit_layout.takeAt(2)
 
             widget = item.widget()
 
@@ -185,6 +203,12 @@ class MaterialsPage(QWidget):
         self.unit_containers.clear()
         self.lesson_containers.clear()
 
+        # 기본 안내 문구 복원
+        self.empty_label.setText(
+            "과목과 학기를 선택해주세요."
+        )
+        self.empty_label.show()
+
     # =================================
     # 단원 버튼 생성
     # =================================
@@ -192,15 +216,29 @@ class MaterialsPage(QWidget):
     def load_units(self, units):
         self.clear_units()
 
+        # 단원이 없는 경우
+        if not units:
+            self.empty_label.setText(
+                "아직 등록된 단원이 없어요."
+            )
+            return
+
+        # 단원이 존재하면 안내 문구 숨기기
+        self.empty_label.hide()
+
         for unit in units:
             # 단원 버튼
             button = QToolButton()
             button.setText(unit)
             button.setCheckable(True)
+
             button.setToolButtonStyle(
                 Qt.ToolButtonStyle.ToolButtonTextBesideIcon
             )
-            button.setArrowType(Qt.ArrowType.RightArrow)
+
+            button.setArrowType(
+                Qt.ArrowType.RightArrow
+            )
 
             button.setSizePolicy(
                 QSizePolicy.Policy.Expanding,
@@ -243,9 +281,15 @@ class MaterialsPage(QWidget):
 
         is_visible = container.isVisible()
 
-        self.animation_container(container, not is_visible)
+        self.animation_container(
+            container,
+            not is_visible
+        )
 
-        for button in self.scroll_content.findChildren(QToolButton):
+        # 화살표 변경
+        for button in self.scroll_content.findChildren(
+            QToolButton
+        ):
             if button.text() == unit:
                 button.setArrowType(
                     Qt.ArrowType.DownArrow
@@ -272,7 +316,10 @@ class MaterialsPage(QWidget):
             button.setToolButtonStyle(
                 Qt.ToolButtonStyle.ToolButtonTextBesideIcon
             )
-            button.setArrowType(Qt.ArrowType.RightArrow)
+
+            button.setArrowType(
+                Qt.ArrowType.RightArrow
+            )
 
             button.setSizePolicy(
                 QSizePolicy.Policy.Expanding,
@@ -289,7 +336,8 @@ class MaterialsPage(QWidget):
             material_container.hide()
 
             # 차시별 자료 컨테이너 저장
-            self.lesson_containers[lesson] = material_container
+            # 서로 다른 단원에 같은 이름의 차시가 있어도 구분
+            self.lesson_containers[(unit, lesson)] = material_container
 
             # 자료 파일 생성
             self.load_materials(
@@ -300,8 +348,8 @@ class MaterialsPage(QWidget):
 
             # 클릭 이벤트
             button.clicked.connect(
-                lambda checked=False, l=lesson:
-                self.toggle_lesson(l)
+                lambda checked=False, u=unit, l=lesson:
+                self.toggle_lesson(u, l)
             )
 
             lesson_layout.addWidget(button)
@@ -311,18 +359,25 @@ class MaterialsPage(QWidget):
     # 차시 펼치기 / 접기
     # =================================
 
-    def toggle_lesson(self, lesson):
-        container = self.lesson_containers.get(lesson)
+    def toggle_lesson(self, unit, lesson):
+        container = self.lesson_containers.get(
+            (unit, lesson)
+        )
 
         if container is None:
             return
 
         is_visible = container.isVisible()
 
-        self.animation_container(container, not is_visible)
+        self.animation_container(
+            container,
+            not is_visible
+        )
 
         # 차시 버튼 화살표 변경
-        for button in container.parentWidget().findChildren(
+        parent = container.parentWidget()
+
+        for button in parent.findChildren(
             QToolButton,
             options=Qt.FindChildOption.FindDirectChildrenOnly
         ):
@@ -349,10 +404,36 @@ class MaterialsPage(QWidget):
             lesson
         )
 
+        material_dir = (
+            MATERIALS_DIR / subject / grade / unit / lesson
+        )
+
         for filename in materials:
+            file_path = material_dir / filename
+
+            # 기본 표시 이름은 실제 파일명
+            display_name = filename
+
+            # content.json이면 내부의 표시 이름 사용
+            if filename.lower() == "content.json":
+                try:
+                    with file_path.open("r", encoding="utf-8") as file:
+                        data = json.load(file)
+
+                    display_name = data.get(
+                        "display_name",
+                        filename
+                    )
+
+                    if not isinstance(display_name, str) or not display_name.strip():
+                        display_name = filename
+
+                except (OSError, json.JSONDecodeError):
+                    display_name = filename
+
             extension = filename.rsplit(".", 1)[-1].lower()
 
-            if filename == "content.json" :
+            if filename.lower() == "content.json":
                 icon_name = "book-open.svg"
                 icon_color = "#7C3AED"
 
@@ -383,8 +464,9 @@ class MaterialsPage(QWidget):
             self.add_material(
                 material_layout,
                 icon_name,
-                filename,
-                icon_color
+                display_name,
+                icon_color,
+                file_path
             )
 
     # =================================
@@ -396,7 +478,8 @@ class MaterialsPage(QWidget):
         material_layout,
         icon_name,
         filename,
-        icon_color
+        icon_color,
+        file_path
     ):
         row = QHBoxLayout()
         row.setContentsMargins(8, 4, 8, 4)
@@ -405,7 +488,10 @@ class MaterialsPage(QWidget):
         # 아이콘
         icon_label = QLabel()
         icon_label.setPixmap(
-            get_icon(icon_name, icon_color).pixmap(20, 20)
+            get_icon(
+                icon_name,
+                icon_color
+            ).pixmap(20, 20)
         )
 
         # 파일 이름
@@ -415,6 +501,11 @@ class MaterialsPage(QWidget):
         open_button = QPushButton("열기")
         open_button.setCursor(
             Qt.CursorShape.PointingHandCursor
+        )
+
+        open_button.clicked.connect(
+            lambda checked=False, path=file_path:
+            load_file(path)
         )
 
         # 배치
@@ -427,6 +518,10 @@ class MaterialsPage(QWidget):
         container.setLayout(row)
 
         material_layout.addWidget(container)
+
+    # =================================
+    # 컨테이너 애니메이션
+    # =================================
 
     def animation_container(self, container, expand):
         animation = QPropertyAnimation(
