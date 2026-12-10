@@ -1,28 +1,30 @@
 
-from PySide6.QtWidgets import (
-    QWidget,
-    QVBoxLayout,
-    QHBoxLayout,
-    QLabel,
-    QComboBox,
-    QToolButton,
-    QSizePolicy,
-    QScrollArea,
-    QPushButton
-)
-
-from PySide6.QtCore import Qt, QPropertyAnimation, QEasingCurve
-
 import json
 
-from util.icons import get_icon
-from content.material_loader import *
+from PySide6.QtCore import QEasingCurve, QPropertyAnimation, Qt
+from PySide6.QtWidgets import (
+    QComboBox,
+    QHBoxLayout,
+    QLabel,
+    QPushButton,
+    QScrollArea,
+    QSizePolicy,
+    QToolButton,
+    QVBoxLayout,
+    QWidget,
+)
+
 from content.file_loader import load_file
+from content.material_loader import *
+from ui.viewer.viewer_window import ViewerWindow
+from util.icons import get_icon
 
 
 class MaterialsPage(QWidget):
     def __init__(self):
-        super().__init__()
+        super().__init__()  
+
+        self.viewer_window = None
 
         self.unit_containers = {}
         self.lesson_containers = {}
@@ -505,7 +507,7 @@ class MaterialsPage(QWidget):
 
         open_button.clicked.connect(
             lambda checked=False, path=file_path:
-            load_file(path)
+            self.open_material(path)
         )
 
         # 배치
@@ -524,6 +526,12 @@ class MaterialsPage(QWidget):
     # =================================
 
     def animation_container(self, container, expand):
+        
+        if (hasattr(container, "animation")
+            and container.animation.state() == QPropertyAnimation.State.Running
+        ):
+            return
+        
         animation = QPropertyAnimation(
             container,
             b"maximumHeight"
@@ -562,3 +570,12 @@ class MaterialsPage(QWidget):
 
         container.animation = animation
         animation.start()
+
+    def open_material (self, file_path) :
+        result = load_file(file_path)
+
+        if result is None:
+            return
+
+        self.viewer_window = ViewerWindow()
+        self.viewer_window.show()

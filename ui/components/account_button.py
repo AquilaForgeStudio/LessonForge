@@ -1,7 +1,8 @@
-from PySide6.QtWidgets import QWidget, QLabel, QHBoxLayout
 from PySide6.QtCore import Qt
+from PySide6.QtWidgets import QHBoxLayout, QLabel, QWidget
 
 from util import colors
+
 
 class SidebarSection(QWidget) :
     def __init__(self, title: str, parent=None):

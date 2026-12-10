@@ -2,12 +2,12 @@
 from pathlib import Path
 
 from PySide6.QtCore import QByteArray, QSize, Qt
-from PySide6.QtGui import QIcon, QPixmap, QPainter
-from PySide6.QtWidgets import QPushButton
+from PySide6.QtGui import QIcon, QPainter, QPixmap
 from PySide6.QtSvg import QSvgRenderer
+from PySide6.QtWidgets import QPushButton
 
 from util import colors
-from util.icons import load_svg, convert_svg_color, create_icon
+from util.icons import convert_svg_color, create_icon, load_svg
 
 
 class SidebarButton(QPushButton):

@@ -1,20 +1,19 @@
 
+from PySide6.QtCore import Qt, Signal
+from PySide6.QtSvgWidgets import QSvgWidget
 from PySide6.QtWidgets import (
-    QWidget,
-    QVBoxLayout,
-    QScrollArea,
+    QFrame,
     QLabel,
     QPushButton,
-    QFrame
+    QScrollArea,
+    QVBoxLayout,
+    QWidget,
 )
-from PySide6.QtCore import Qt, Signal
-
-from PySide6.QtSvgWidgets import QSvgWidget
 
 from ui.components.sidebar_button import SidebarButton
 from ui.components.sidebar_section import SidebarSection
-from util.path import internal_path
 from util import colors
+from util.path import internal_path
 
 
 class Sidebar(QWidget):

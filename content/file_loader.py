@@ -1,5 +1,6 @@
 from pathlib import Path
 
+
 def load_file(file_path) :
     """
     전달받은 파일 경로를 확인합니다

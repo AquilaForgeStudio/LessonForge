@@ -1,8 +1,7 @@
-from PySide6.QtWidgets import QMainWindow
 from PySide6.QtGui import QIcon
+from PySide6.QtWidgets import QMainWindow
 
 from ui.main_ui import MainUI
-
 from util.path import internal_path
 
 

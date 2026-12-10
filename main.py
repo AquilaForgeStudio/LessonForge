@@ -1,12 +1,11 @@
 
 import sys
 
-from PySide6.QtGui import QIcon
 from PySide6.QtWidgets import QApplication
-from ui.main_window import MainWindow
-from core.bootloader import BootLoader
-from ui.splash import SplashScreen
 
+from core.bootloader import BootLoader
+from ui.main_window import MainWindow
+from ui.splash import SplashScreen
 
 
 def main():
