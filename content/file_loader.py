@@ -16,8 +16,4 @@ def load_file(file_path) :
         print(f"[FILE LOADER] 파일이 아닙니다: {path}")
         return None
 
-    print(f"[FILE LOADER] 파일 경로: {path.resolve()}")
-    print(f"[FILE LOADER] 파일 이름: {path.name}")
-    print(f"[FILE LOADER] 확장자: {path.suffix.lower()}")
-
     return path.resolve()

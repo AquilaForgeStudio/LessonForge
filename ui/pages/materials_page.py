@@ -577,5 +577,5 @@ class MaterialsPage(QWidget):
         if result is None:
             return
 
-        self.viewer_window = ViewerWindow()
+        self.viewer_window = ViewerWindow(result)
         self.viewer_window.show()

@@ -1,4 +1,6 @@
 
+import json
+
 from PySide6.QtCore import QEasingCurve, QPropertyAnimation, Qt
 from PySide6.QtGui import QIcon
 from PySide6.QtWidgets import (
@@ -15,8 +17,16 @@ from util.path import internal_path
 
 
 class ViewerWindow(QMainWindow):
-    def __init__(self):
+    def __init__(self, file_path):
         super().__init__()
+
+        self.file_path = file_path
+
+        print(f"[VIEWER] 파일 경로: {self.file_path}")
+        print(f"[VIEWER] 파일 이름: {self.file_path.name}")
+        print(f"[VIEWER] 확장자: {self.file_path.suffix.lower()}")
+        
+        self.load_file_info()
 
         self.setWindowTitle("LessonForge Viewer")
         self.setWindowIcon(
@@ -61,10 +71,18 @@ class ViewerWindow(QMainWindow):
         self.content_area = QWidget()
         self.content_layout = QVBoxLayout(self.content_area)
 
+        self.create_header()
+
+        self.content_view = QWidget()
+        self.content_view_layout = QVBoxLayout(self.content_view)
+
         self.content_label = QLabel("콘텐츠가 여기에 표시됩니다.")
         self.content_label.setAlignment(Qt.AlignmentFlag.AlignCenter)
 
-        self.content_layout.addWidget(self.content_label)
+        self.content_view_layout.addWidget(self.content_label)
+
+        self.content_layout.addWidget(self.header)
+        self.content_layout.addWidget(self.content_view, 1)
 
     def create_splitter(self):
         self.central_widget = QWidget()
@@ -112,3 +130,35 @@ class ViewerWindow(QMainWindow):
             self.toc_toggle_button.setText("◀")
 
         self.toc_animation.start()
+
+    def load_content_info(self):
+        with open(self.file_path, "r", encoding="utf-8") as file:
+            data = json.load(file)
+
+        return data
+
+    def load_file_info(self):
+        if self.file_path.name == "content.json":
+            self.content_info = self.load_content_info()
+
+            self.display_name = self.content_info.get(
+                "display_name",
+                self.file_path.name
+            )
+
+            self.file_type = "lesson"
+
+        else:
+            self.display_name = self.file_path.name
+            self.file_type = self.file_path.suffix.lower()
+
+    def create_header(self):
+        self.header = QWidget()
+        self.header_layout = QHBoxLayout(self.header)
+
+        self.header_title = QLabel(self.display_name)
+        self.header_type = QLabel(self.file_type.upper())
+
+        self.header_layout.addWidget(self.header_title)
+        self.header_layout.addStretch()
+        self.header_layout.addWidget(self.header_type)
