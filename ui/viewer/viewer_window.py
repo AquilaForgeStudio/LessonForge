@@ -1,20 +1,21 @@
 
 import json
 
-from PySide6.QtCore import QEasingCurve, QPropertyAnimation, Qt
+from PySide6.QtCore import QEasingCurve, QPropertyAnimation
 from PySide6.QtGui import QIcon
 from PySide6.QtWidgets import (
     QHBoxLayout,
-    QLabel,
     QMainWindow,
     QPushButton,
-    QTreeWidget,
-    QTreeWidgetItem,
     QVBoxLayout,
     QWidget,
 )
 
-from util.icons import get_icon
+from ui.viewer.canvas_widget import CanvasWidget
+from ui.viewer.components.page_navigation import PageNavigation
+from ui.viewer.components.toc_panel import TOCPanel
+from ui.viewer.components.viewer_header import ViewerHeader
+from ui.viewer.engine.element_renderer import ElementRenderer
 from util.path import internal_path
 
 
@@ -28,6 +29,9 @@ class ViewerWindow(QMainWindow):
 
         # 파일 아이콘 정보
         self.icon_name, self.icon_color = self.get_file_icon()
+
+        # 현재 페이지 인덱스
+        self.current_page_index = -1
 
         # 윈도우 설정
         self.setWindowTitle("LessonForge Viewer")
@@ -48,6 +52,10 @@ class ViewerWindow(QMainWindow):
         self.toc_animation.setEasingCurve(
             QEasingCurve.Type.InOutCubic
         )
+
+        # 첫 페이지 자동 로드
+        if self.file_type == "lesson":
+            self.load_page(0)
 
         self.showMaximized()
 
@@ -79,68 +87,16 @@ class ViewerWindow(QMainWindow):
         self.toc_panel.setMaximumWidth(260)
 
     def create_toc_panel(self):
-        self.toc_panel = QWidget()
+        pages = self.content_info.get("pages", [])
 
-        self.toc_layout = QVBoxLayout(self.toc_panel)
-        self.toc_layout.setContentsMargins(12, 12, 12, 12)
-        self.toc_layout.setSpacing(12)
+        self.toc_panel = TOCPanel(
+            pages=pages,
+            is_lesson=self.file_type == "lesson",
+        )
 
-        # 목차 헤더
-        self.toc_header = QHBoxLayout()
-
-        self.toc_title = QLabel("목차")
-        self.toc_title.setStyleSheet("""
-            QLabel {
-                color: #1F2937;
-                font-size: 19px;
-                font-weight: 700;
-            }
-        """)
-
-        self.toc_header.addWidget(self.toc_title)
-
-        # 목차 트리
-        self.toc = QTreeWidget()
-
-        self.toc.setIndentation(0)
-        self.toc.setRootIsDecorated(False)
-        self.toc.setItemsExpandable(False)
-        self.toc.setHeaderHidden(True)
-
-        self.toc.itemClicked.connect(self.on_toc_item_clicked)
-
-        self.toc.setStyleSheet("""
-            QTreeWidget {
-                border: none;
-                padding: 0px;
-                background-color: white;
-                color: #374151;
-                font-size: 14px;
-                outline: none;
-            }
-
-            QTreeWidget::item {
-                height: 38px;
-                margin: 0px;
-                padding: 0px;
-            }
-
-            QTreeWidget::item:hover {
-                background-color: #FFF0E5;
-                border-radius: 5px;
-            }
-
-            QTreeWidget::item:selected {
-                background-color: #FFE4D1;
-                color: #EA580C;
-                border-radius: 5px;
-            }
-        """)
-
-        self.toc_layout.addLayout(self.toc_header)
-        self.toc_layout.addWidget(self.toc)
-
-        self.load_toc()
+        self.toc_panel.page_selected.connect(
+            self.on_toc_page_selected
+        )
 
     def create_toc_control(self):
         self.toc_control = QWidget()
@@ -161,65 +117,47 @@ class ViewerWindow(QMainWindow):
         self.content_layout.setContentsMargins(0, 0, 0, 0)
         self.content_layout.setSpacing(0)
 
-        self.create_header()
+        # 헤더
+        self.header = ViewerHeader(
+            display_name=self.display_name,
+            location=self.get_location_text(),
+            file_type=self.file_type,
+            icon_name=self.icon_name,
+            icon_color=self.icon_color,
+        )
 
-        # 콘텐츠 표시 영역
+        # 콘텐츠 영역
         self.content_view = QWidget()
 
         self.content_view_layout = QVBoxLayout(self.content_view)
+        self.content_view_layout.setContentsMargins(0, 0, 0, 0)
 
-        self.content_label = QLabel("콘텐츠가 여기에 표시됩니다.")
-        self.content_label.setAlignment(Qt.AlignmentFlag.AlignCenter)
+        self.canvas_widget = CanvasWidget()
+        self.content_view_layout.addWidget(self.canvas_widget)
 
-        self.content_view_layout.addWidget(self.content_label)
+        self.element_renderer = ElementRenderer(
+            self.canvas_widget.canvas
+        )
 
+        # 페이지 내비게이션
+        self.page_navigation = PageNavigation()
+
+        self.page_navigation.previous_requested.connect(
+            self.previous_page
+        )
+
+        self.page_navigation.next_requested.connect(
+            self.next_page
+        )
+
+        # 레이아웃 구성
         self.content_layout.addWidget(self.header)
         self.content_layout.addWidget(self.content_view, 1)
+        self.content_layout.addWidget(self.page_navigation)
 
     # ==================================================
     # TOC
     # ==================================================
-
-    def load_toc(self):
-        self.toc.clear()
-
-        # 일반 파일
-        if self.file_type != "lesson":
-            self.toc.addTopLevelItem(
-                QTreeWidgetItem(["목차를 표시할 수 없습니다."])
-            )
-            return
-
-        pages = self.content_info.get("pages", [])
-
-        if not isinstance(pages, list):
-            return
-
-        # 북마크가 지정된 페이지 추출
-        for page in pages:
-            if not isinstance(page, dict):
-                continue
-
-            metadata = page.get("metadata")
-
-            if not isinstance(metadata, dict):
-                continue
-
-            if metadata.get("bookmark") is not True:
-                continue
-
-            title = metadata.get("title", "제목 없음")
-            page_id = metadata.get("id")
-
-            item = QTreeWidgetItem([title])
-
-            item.setData(
-                0,
-                Qt.ItemDataRole.UserRole,
-                page_id
-            )
-
-            self.toc.addTopLevelItem(item)
 
     def toggle_toc(self):
         if self.toc_animation.state() == QPropertyAnimation.State.Running:
@@ -231,7 +169,6 @@ class ViewerWindow(QMainWindow):
             start_width = current_width
             end_width = 0
             button_text = "▶"
-
         else:
             start_width = 0
             end_width = 260
@@ -266,6 +203,7 @@ class ViewerWindow(QMainWindow):
             self.file_type = "lesson"
 
         else:
+            self.content_info = {}
             self.display_name = self.file_path.name
             self.file_type = self.file_path.suffix.lower()
 
@@ -307,101 +245,75 @@ class ViewerWindow(QMainWindow):
         return "file.svg", "#666666"
 
     # ==================================================
-    # Header
+    # Page Navigation
     # ==================================================
 
-    def create_header(self):
-        self.header = QWidget()
-        self.header.setObjectName("viewerHeader")
+    def load_page(self, page_index: int):
+        pages = self.content_info.get("pages", [])
 
-        self.header_layout = QHBoxLayout(self.header)
-        self.header_layout.setContentsMargins(24, 16, 24, 16)
-        self.header_layout.setSpacing(14)
-
-        # 파일 아이콘
-        self.header_icon = QLabel()
-        self.header_icon.setFixedSize(36, 36)
-        self.header_icon.setAlignment(Qt.AlignmentFlag.AlignCenter)
-
-        icon = get_icon(
-            self.icon_name,
-            color=self.icon_color,
-            size=28
-        )
-
-        self.header_icon.setPixmap(icon.pixmap(28, 28))
-
-        # 제목 및 경로
-        self.header_info = QVBoxLayout()
-        self.header_info.setSpacing(5)
-
-        self.header_title = QLabel(self.display_name)
-        self.header_title.setObjectName("headerTitle")
-
-        self.header_path = QLabel(self.get_location_text())
-        self.header_path.setObjectName("headerPath")
-
-        self.header_info.addWidget(self.header_title)
-        self.header_info.addWidget(self.header_path)
-
-        # 파일 유형
-        self.header_type = QLabel(
-            "LESSON" if self.file_type == "lesson"
-            else self.file_type.upper().replace(".", "")
-        )
-        self.header_type.setObjectName("headerType")
-
-        self.header_layout.addWidget(self.header_icon)
-        self.header_layout.addLayout(self.header_info, 1)
-        self.header_layout.addWidget(self.header_type)
-
-        self.header.setStyleSheet("""
-            QWidget#viewerHeader {
-                background-color: white;
-                border-bottom: 1px solid #E5E7EB;
-            }
-
-            QLabel#headerTitle {
-                color: #1F2937;
-                font-size: 17px;
-                font-weight: 700;
-            }
-
-            QLabel#headerPath {
-                color: #9CA3AF;
-                font-size: 11px;
-            }
-
-            QLabel#headerType {
-                color: #F97316;
-                background-color: #FFF0E5;
-                border-radius: 6px;
-                padding: 6px 10px;
-                font-size: 10px;
-                font-weight: 700;
-            }
-        """)
-
-    def on_toc_item_clicked(self,item,column) :
-        page_id = item.data(0, Qt.ItemDataRole.UserRole)
-
-        if not page_id :
+        if not isinstance(pages, list) or not pages:
             return
 
-        page = self.get_page_by_id(page_id)
-
-        if page is None:
-            print(f"[VIEWER] Page not found: {page_id}")
+        if not 0 <= page_index < len(pages):
             return
 
-        print(f"[VIEWER] Loaded page: {page_id}")
-        print(page)
+        page = pages[page_index]
 
-    def get_page_by_id(self, page_id):
-        for page in self.content_info.get("pages", []):
+        if not isinstance(page, dict):
+            return
+
+        metadata = page.get("metadata", {})
+
+        if not isinstance(metadata, dict):
+            metadata = {}
+
+        page_id = metadata.get("id")
+
+        # 페이지 인덱스 업데이트
+        self.current_page_index = page_index
+
+        # 페이지 렌더링
+        elements = page.get("elements", [])
+
+        if not isinstance(elements, list):
+            elements = []
+
+        self.element_renderer.render(elements)
+
+        # 페이지 내비게이션 업데이트
+        self.page_navigation.set_page_info(
+            page_index + 1,
+            len(pages)
+        )
+
+        # 현재 페이지 북마크 활성화
+        self.toc_panel.set_active_page(page_id)
+
+    def previous_page(self):
+        self.load_page(self.current_page_index - 1)
+
+    def next_page(self):
+        self.load_page(self.current_page_index + 1)
+
+    # ==================================================
+    # TOC Navigation
+    # ==================================================
+
+    def on_toc_page_selected(self, page_id):
+        pages = self.content_info.get("pages", [])
+
+        if not isinstance(pages, list):
+            return
+
+        for index, page in enumerate(pages):
+            if not isinstance(page, dict):
+                continue
+
             metadata = page.get("metadata", {})
 
-            if metadata.get("id") == page_id:
-                return page
+            if not isinstance(metadata, dict):
+                continue
 
-        return None
+            if metadata.get("id") == page_id:
+                self.load_page(index)
+                return

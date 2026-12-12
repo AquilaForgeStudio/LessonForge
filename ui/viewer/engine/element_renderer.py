@@ -1,0 +1,26 @@
+
+from ui.viewer.engine.element_factory import ElementFactory
+
+
+class ElementRenderer:
+
+    def __init__(self, canvas):
+        self.canvas = canvas
+        self.elements = []
+
+    def render(self, elements_data: list):
+        self.clear()
+
+        for data in elements_data:
+            element = ElementFactory.create(
+                data,
+                parent=self.canvas
+            )
+
+            self.elements.append(element)
+
+    def clear(self):
+        for element in self.elements:
+            element.deleteLater()
+
+        self.elements.clear()
