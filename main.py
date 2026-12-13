@@ -1,5 +1,9 @@
 
+import os
 import sys
+
+# Qt Multimedia 로그 설정
+os.environ["QT_LOGGING_RULES"] = "qt.multimedia.ffmpeg*=false"
 
 from PySide6.QtWidgets import QApplication
 
