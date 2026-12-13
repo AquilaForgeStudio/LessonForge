@@ -136,7 +136,8 @@ class ViewerWindow(QMainWindow):
         self.content_view_layout.addWidget(self.canvas_widget)
 
         self.element_renderer = ElementRenderer(
-            self.canvas_widget.canvas
+            self.canvas_widget.canvas,
+            base_path=self.file_path.parent
         )
 
         # 페이지 내비게이션

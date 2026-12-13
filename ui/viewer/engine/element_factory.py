@@ -1,6 +1,8 @@
 
 from typing import ClassVar
 
+from ui.viewer.engine.elements.hyperlink_element import HyperlinkElement
+from ui.viewer.engine.elements.image_element import ImageElement
 from ui.viewer.engine.elements.label_element import LabelElement
 
 
@@ -8,6 +10,8 @@ class ElementFactory:
 
     ELEMENT_TYPES: ClassVar[dict] = {
         "label": LabelElement,
+        "image": ImageElement,
+        "hyperlink": HyperlinkElement
     }
 
     @classmethod

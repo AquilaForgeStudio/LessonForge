@@ -27,8 +27,8 @@ class LabelElement(BaseElement):
         },
     }
 
-    def __init__(self, data: dict, parent=None):
-        super().__init__(data, parent)
+    def __init__(self, data: dict, parent=None,base_path=None,  **kwargs):
+        super().__init__(data, parent, base_path)
 
         self.label = QLabel(self)
         self.label.setText(data.get("content", ""))
@@ -38,16 +38,19 @@ class LabelElement(BaseElement):
 
         self.render()
 
+
     def apply_style(self):
         style = self.STYLES.get(
             self.style,
             self.STYLES["body"]
         )
 
+        font_size = self.scaled(style["font_size"])
+
         self.label.setStyleSheet(f"""
             QLabel {{
                 color: #1F2937;
-                font-size: {style["font_size"]}px;
+                font-size: {font_size}px;
                 font-weight: {style["font_weight"]};
                 background: transparent;
                 border: none;
@@ -59,14 +62,16 @@ class LabelElement(BaseElement):
             | Qt.AlignmentFlag.AlignVCenter
         )
 
+
     def render(self):
         self.update_geometry()
 
         self.label.setGeometry(
             0,
             0,
-            self.width,
-            self.height
+            self.scaled(self.width),
+            self.scaled(self.height)
         )
 
+        self.apply_style()
         self.show()
