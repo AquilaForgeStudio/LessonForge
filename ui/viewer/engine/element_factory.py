@@ -5,6 +5,7 @@ from ui.viewer.engine.elements.audio_element import AudioElement
 from ui.viewer.engine.elements.hyperlink_element import HyperlinkElement
 from ui.viewer.engine.elements.image_element import ImageElement
 from ui.viewer.engine.elements.label_element import LabelElement
+from ui.viewer.engine.elements.shape_element import ShapeElement
 from ui.viewer.engine.elements.video_element import VideoElement
 
 
@@ -15,7 +16,8 @@ class ElementFactory:
         "image": ImageElement,
         "hyperlink": HyperlinkElement,
         "video" : VideoElement,
-        "audio" : AudioElement
+        "audio" : AudioElement,
+        "shape" : ShapeElement,
     }
 
     @classmethod
