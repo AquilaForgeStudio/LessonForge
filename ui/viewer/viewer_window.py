@@ -11,6 +11,7 @@ from PySide6.QtWidgets import (
     QWidget,
 )
 
+from core.errors.handler import ErrorHandler
 from ui.viewer.canvas_widget import CanvasWidget
 from ui.viewer.components.page_navigation import PageNavigation
 from ui.viewer.components.toc_panel import TOCPanel
@@ -23,9 +24,19 @@ class ViewerWindow(QMainWindow):
     def __init__(self, file_path):
         super().__init__()
 
-        # 파일 정보
+        self.initialized = False
         self.file_path = file_path
-        self.load_file_info()
+
+        # 파일 정보 로드
+        try:
+            self.load_file_info()
+
+        except Exception as error:
+            ErrorHandler.handle(
+                error,
+                source="Viewer / File Loading"
+            )
+            return
 
         # 파일 아이콘 정보
         self.icon_name, self.icon_color = self.get_file_icon()
@@ -40,24 +51,34 @@ class ViewerWindow(QMainWindow):
         )
         self.setMinimumSize(1000, 650)
 
-        # UI 구성
-        self.setup_ui()
+        try:
+            # UI 구성
+            self.setup_ui()
 
-        # 목차 애니메이션
-        self.toc_animation = QPropertyAnimation(
-            self.toc_panel,
-            b"maximumWidth"
-        )
-        self.toc_animation.setDuration(250)
-        self.toc_animation.setEasingCurve(
-            QEasingCurve.Type.InOutCubic
-        )
+            # 목차 애니메이션
+            self.toc_animation = QPropertyAnimation(
+                self.toc_panel,
+                b"maximumWidth"
+            )
+            self.toc_animation.setDuration(250)
+            self.toc_animation.setEasingCurve(
+                QEasingCurve.Type.InOutCubic
+            )
 
-        # 첫 페이지 자동 로드
-        if self.file_type == "lesson":
-            self.load_page(0)
+            # 첫 페이지 자동 로드
+            if self.file_type == "lesson":
+                if not self.load_page(0):
+                    return
 
-        self.showMaximized()
+        except Exception as error:
+            ErrorHandler.handle(
+                error,
+                source="Viewer / Initialization"
+            )
+            return
+
+        # 초기화 성공
+        self.initialized = True
 
     # ==================================================
     # UI Setup
@@ -253,15 +274,15 @@ class ViewerWindow(QMainWindow):
         pages = self.content_info.get("pages", [])
 
         if not isinstance(pages, list) or not pages:
-            return
+            return False
 
         if not 0 <= page_index < len(pages):
-            return
+            return False
 
         page = pages[page_index]
 
         if not isinstance(page, dict):
-            return
+            return False
 
         metadata = page.get("metadata", {})
 
@@ -270,25 +291,31 @@ class ViewerWindow(QMainWindow):
 
         page_id = metadata.get("id")
 
-        # 페이지 인덱스 업데이트
-        self.current_page_index = page_index
-
-        # 페이지 렌더링
         elements = page.get("elements", [])
 
         if not isinstance(elements, list):
             elements = []
 
-        self.element_renderer.render(elements)
+        try:
+            self.element_renderer.render(elements)
 
-        # 페이지 내비게이션 업데이트
+        except Exception as error:
+            ErrorHandler.handle(
+                error,
+                source=f"Viewer / Page {page_index + 1}"
+            )
+            return False
+
+        self.current_page_index = page_index
+
         self.page_navigation.set_page_info(
             page_index + 1,
             len(pages)
         )
 
-        # 현재 페이지 북마크 활성화
         self.toc_panel.set_active_page(page_id)
+
+        return True
 
     def previous_page(self):
         self.load_page(self.current_page_index - 1)

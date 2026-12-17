@@ -1,3 +1,4 @@
+
 from ui.viewer.engine.element_factory import ElementFactory
 
 
@@ -11,14 +12,25 @@ class ElementRenderer:
     def render(self, elements_data: list):
         self.clear()
 
-        for data in elements_data:
-            element = ElementFactory.create(
-                data,
-                parent=self.canvas,
-                base_path=self.base_path
-            )
+        new_elements = []
 
-            self.elements.append(element)
+        try:
+            for data in elements_data:
+                element = ElementFactory.create(
+                    data,
+                    parent=self.canvas,
+                    base_path=self.base_path
+                )
+
+                new_elements.append(element)
+
+        except Exception:
+            for element in new_elements:
+                element.deleteLater()
+
+            raise
+
+        self.elements = new_elements
 
     def clear(self):
         for element in self.elements:

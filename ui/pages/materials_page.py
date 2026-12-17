@@ -578,4 +578,9 @@ class MaterialsPage(QWidget):
             return
 
         self.viewer_window = ViewerWindow(result)
-        self.viewer_window.show()
+
+        if self.viewer_window.initialized:
+            self.viewer_window.showMaximized()
+        else:
+            self.viewer_window.deleteLater()
+            self.viewer_window = None
