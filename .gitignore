@@ -9,3 +9,6 @@ build/
 
 /materials/
 /logs/
+
+.markdownlintignore
+.markdownlint-cli2.jsonc
