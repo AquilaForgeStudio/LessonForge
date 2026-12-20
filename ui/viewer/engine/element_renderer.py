@@ -24,13 +24,19 @@ class ElementRenderer:
 
                 new_elements.append(element)
 
+            self.elements = new_elements
+
+            for element in self.elements:
+                element.show()
+
+            self.canvas.update()
+
         except Exception:
             for element in new_elements:
                 element.deleteLater()
 
+            self.elements.clear()
             raise
-
-        self.elements = new_elements
 
     def clear(self):
         for element in self.elements:
